@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day Planner</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Day Planner" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; background: #f8f7f4; color: #1a1a2e; min-height: 100vh; }
+
+    #app { max-width: 700px; margin: 0 auto; }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 20px 20px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header .date-label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }
+    header h1 { font-size: 20px; font-weight: 700; }
+    .header-btns { display: flex; gap: 8px; }
+    .btn-ai { background: #6366f1; color: white; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-add { background: white; color: #1a1a2e; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; font-size: 13px; }
+
+    .stats { background: white; border-bottom: 1px solid #e5e7eb; padding: 10px 20px; display: flex; gap: 20px; font-size: 13px; color: #64748b; }
+    .stats b { color: #1a1a2e; }
+    .stats .active { color: #6366f1; font-weight: 700; }
+
+    .timeline { padding: 0 16px 60px; }
+    .hour-row { display: flex; gap: 10px; min-height: 60px; }
+    .hour-label { width: 48px; padding-top: 14px; text-align: right; font-size: 11px; color: #94a3b8; flex-shrink: 0; }
+    .hour-label.current { color: #6366f1; font-weight: 700; }
+    .hour-col { flex: 1; border-top: 1.5px solid #e5e7eb; padding-top: 8px; padding-bottom: 4px; position: relative; }
+    .hour-col.current { border-top-color: #6366f1; }
+    .current-dot { position: absolute; top: -5px; left: -5px; width: 10px; height: 10px; border-radius: 50%; background: #6366f1; }
+
+    .task-card {
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .task-card:active { transform: scale(0.98); }
+    .task-card.done { opacity: 0.5; }
+    .task-top { display: flex; align-items: center; gap: 8px; }
+    .task-title { font-weight: 600; font-size: 14px; }
+    .task-time { margin-left: auto; font-size: 11px; opacity: 0.7; }
+    .task-note { font-size: 12px; margin-top: 4px; opacity: 0.75; }
+
+    .add-slot {
+      height: 36px; border-radius: 6px; cursor: pointer;
+      display: flex; align-items: center; padding-left: 8px;
+      color: #cbd5e1; font-size: 12px;
+      transition: background 0.15s;
+    }
+    .add-slot:hover, .add-slot:active { background: #f1f5f9; }
+
+    /* Modal */
+    .modal-bg {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45); z-index: 100;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: white; border-radius: 14px; padding: 24px;
+      width: 100%; max-width: 400px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h2 { font-size: 18px; margin-bottom: 18px; }
+    label { display: block; font-size: 11px; font-weight: 600; color: #64748b; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 14px; }
+    label:first-of-type { margin-top: 0; }
+    input, select, textarea {
+      width: 100%; padding: 9px 12px; border-radius: 8px;
+      border: 1.5px solid #e5e7eb; font-size: 14px;
+      font-family: inherit; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #6366f1; }
+    textarea { resize: vertical; min-height: 60px; }
+    .row2 { display: flex; gap: 12px; }
+    .row2 > div { flex: 1; }
+
+    .colors { display: flex; gap: 8px; margin-top: 2px; }
+    .color-dot {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      border: 2.5px solid #e5e7eb; transition: border-color 0.15s;
+    }
+    .color-dot.selected { border-color: #1a1a2e; }
+
+    .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-delete { padding: 10px 16px; border-radius: 8px; border: 1px solid #fecdd3; background: #fff1f2; color: #be123c; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-cancel { padding: 10px 16px; border-radius: 8px; border: none; background: #f1f5f9; color: #475569; font-weight: 600; cursor: pointer; font-size: 14px; margin-left: auto; }
+    .btn-save { padding: 10px 18px; border-radius: 8px; border: none; background: #1a1a2e; color: white; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-gen { padding: 10px 18px; border-radius: 8px; border: none; background: #6366f1; color: white; font-weight: 600; cursor: pointer; font-size: 14px; flex: 1; }
+    .btn-gen:disabled { opacity: 0.6; }
+
+    .ai-hint { color: #64748b; font-size: 13px; margin-bottom: 16px; }
+    .ai-error { color: #be123c; font-size: 12px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="date-label">Today</div>
+      <h1 id="dateDisplay"></h1>
+    </div>
+    <div class="header-btns">
+      <button class="btn-ai" onclick="openAI()">✦ Plan with AI</button>
+      <button class="btn-add" onclick="openAdd()">+ Add Task</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <span><b id="statTotal">0</b> tasks</span>
+    <span><b id="statDone">0</b> done</span>
+    <span class="active"><b id="statActive">0</b> in progress</span>
+  </div>
+
+  <div class="timeline" id="timeline"></div>
+</div>
+
+<!-- Task Modal -->
+<div class="modal-bg" id="taskModal">
+  <div class="modal">
+    <h2 id="modalTitle">New Task</h2>
+    <label>Task name</label>
+    <input type="text" id="fTitle" placeholder="e.g. Morning run" />
+    <div class="row2">
+      <div>
+        <label>Start time</label>
+        <select id="fStart"></select>
+      </div>
+      <div>
+        <label>Duration</label>
+        <select id="fDuration">
+          <option value="0.5">30 min</option>
+          <option value="1" selected>1 hr</option>
+          <option value="1.5">1.5 hr</option>
+          <option value="2">2 hr</option>
+          <option value="2.5">2.5 hr</option>
+          <option value="3">3 hr</option>
+          <option value="4">4 hr</option>
+        </select>
+      </div>
+    </div>
+    <label>Color</label>
+    <div class="colors" id="colorPicker"></div>
+    <label>Note (optional)</label>
+    <textarea id="fNote" placeholder="Any details..."></textarea>
+    <div class="modal-btns">
+      <button class="btn-delete" id="btnDelete" style="display:none" onclick="deleteTask()">Delete</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveTask()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI Modal -->
+<div class="modal-bg" id="aiModal">
+  <div class="modal">
+    <h2>✦ Plan my day with AI</h2>
+    <p class="ai-hint">Describe your day or list what you need to do — AI will schedule it for you.</p>
+    <textarea id="aiInput" placeholder="e.g. I need to go to the gym at 7am, have a work meeting at 10, finish a report by 3pm, and pick up groceries in the evening." style="min-height:100px"></textarea>
+    <div class="ai-error" id="aiError"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeAI()">Cancel</button>
+      <button class="btn-gen" id="btnGen" onclick="planWithAI()">Generate Plan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = [
+  { bg: '#e0f2fe', border: '#38bdf8', text: '#0369a1' },
+  { bg: '#dcfce7', border: '#4ade80', text: '#15803d' },
+  { bg: '#ffedd5', border: '#fb923c', text: '#c2410c' },
+  { bg: '#f3e8ff', border: '#c084fc', text: '#7e22ce' },
+  { bg: '#ffe4e6', border: '#fb7185', text: '#be123c' },
+];
+
+let tasks = JSON.parse(localStorage.getItem('dp_tasks') || '[]');
+let editId = null;
+let selectedColor = 0;
+
+function save() { localStorage.setItem('dp_tasks', JSON.stringify(tasks)); }
+
+function formatHour(h) {
+  if (h === 0) return '12 AM';
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return '12 PM';
+  return `${h - 12} PM`;
+}
+
+function todayStr() {
+  return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+const currentHour = new Date().getHours();
+
+function render() {
+  document.getElementById('dateDisplay').textContent = todayStr();
+
+  const done = tasks.filter(t => t.startHour + t.duration <= currentHour).length;
+  const active = tasks.filter(t => t.startHour <= currentHour && t.startHour + t.duration > currentHour).length;
+  document.getElementById('statTotal').textContent = tasks.length;
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statActive').textContent = active;
+
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = '';
+
+  for (let h = 6; h < 24; h++) {
+    const row = document.createElement('div');
+    row.className = 'hour-row';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'hour-label' + (h === currentHour ? ' current' : '');
+    lbl.textContent = formatHour(h);
+    row.appendChild(lbl);
+
+    const col = document.createElement('div');
+    col.className = 'hour-col' + (h === currentHour ? ' current' : '');
+
+    if (h === currentHour) {
+      const dot = document.createElement('div');
+      dot.className = 'current-dot';
+      col.appendChild(dot);
+    }
+
+    const startingTasks = tasks.filter(t => t.startHour === h);
+    if (startingTasks.length > 0) {
+      startingTasks.forEach(task => {
+        const c = COLORS[task.color || 0];
+        const isDone = task.startHour + task.duration <= currentHour;
+        const card = document.createElement('div');
+        card.className = 'task-card' + (isDone ? ' done' : '');
+        card.style.background = c.bg;
+        card.style.border = `1.5px solid ${c.border}`;
+        card.style.minHeight = Math.max(task.duration * 52, 44) + 'px';
+        card.innerHTML = `
+          <div class="task-top">
+            ${isDone ? '<span>✓</span>' : ''}
+            <span class="task-title" style="color:${c.text}">${task.title}</span>
+            <span class="task-time" style="color:${c.text}">${formatHour(task.startHour)} · ${task.duration < 1 ? '30 min' : task.duration === 1 ? '1 hr' : task.duration + ' hr'}</span>
+          </div>
+          ${task.note ? `<div class="task-note" style="color:${c.text}">${task.note}</div>` : ''}
+        `;
+        card.onclick = () => openEdit(task);
+        col.appendChild(card);
+      });
+    } else {
+      const slot = document.createElement('div');
+      slot.className = 'add-slot';
+      slot.textContent = '+ add task';
+      slot.onclick = () => openAdd(h);
+      col.appendChild(slot);
+    }
+
+    row.appendChild(col);
+    tl.appendChild(row);
+  }
+}
+
+// Populate hour select
+const startSel = document.getElementById('fStart');
+for (let h = 0; h < 24; h++) {
+  const opt = document.createElement('option');
+  opt.value = h;
+  opt.textContent = formatHour(h);
+  if (h === 9) opt.selected = true;
+  startSel.appendChild(opt);
+}
+
+// Color picker
+function renderColors() {
+  const cp = document.getElementById('colorPicker');
+  cp.innerHTML = '';
+  COLORS.forEach((c, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'color-dot' + (i === selectedColor ? ' selected' : '');
+    dot.style.background = c.bg;
+    dot.style.borderColor = i === selectedColor ? c.border : '#e5e7eb';
+    dot.onclick = () => { selectedColor = i; renderColors(); };
+    cp.appendChild(dot);
+  });
+}
+
+function openAdd(hour) {
+  editId = null;
+  selectedColor = 0;
+  document.getElementById('modalTitle').textContent = 'New Task';
+  document.getElementById('fTitle').value = '';
+  document.getElementById('fStart').value = hour ?? 9;
+  document.getElementById('fDuration').value = 1;
+  document.getElementById('fNote').value = '';
+  document.getElementById('btnDelete').style.display = 'none';
+  renderColors();
+  document.getElementById('taskModal').classList.add('open');
+  setTimeout(() => document.getElementById('fTitle').focus(), 100);
+}
+
+function openEdit(task) {
+  editId = task.id;
+  selectedColor = task.color || 0;
+  document.getElementById('modalTitle').textContent = 'Edit Task';
+  document.getElementById('fTitle').value = task.title;
+  document.getElementById('fStart').value = task.startHour;
+  document.getElementById('fDuration').value = task.duration;
+  document.getElementById('fNote').value = task.note || '';
+  document.getElementById('btnDelete').style.display = 'inline-block';
+  renderColors();
+  document.getElementById('taskModal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('taskModal').classList.remove('open'); }
+
+function saveTask() {
+  const title = document.getElementById('fTitle').value.trim();
+  if (!title) return;
+  const task = {
+    title,
+    startHour: Number(document.getElementById('fStart').value),
+    duration: Number(document.getElementById('fDuration').value),
+    color: selectedColor,
+    note: document.getElementById('fNote').value.trim(),
+  };
+  if (editId !== null) {
+    tasks = tasks.map(t => t.id === editId ? { ...t, ...task } : t);
+  } else {
+    tasks.push({ id: Date.now(), ...task });
+  }
+  save(); render(); closeModal();
+}
+
+function deleteTask() {
+  tasks = tasks.filter(t => t.id !== editId);
+  save(); render(); closeModal();
+}
+
+function openAI() {
+  document.getElementById('aiInput').value = '';
+  document.getElementById('aiError').textContent = '';
+  document.getElementById('aiModal').classList.add('open');
+  setTimeout(() => document.getElementById('aiInput').focus(), 100);
+}
+
+function closeAI() { document.getElementById('aiModal').classList.remove('open'); }
+
+async function planWithAI() {
+  const input = document.getElementById('aiInput').value.trim();
+  if (!input) return;
+  const btn = document.getElementById('btnGen');
+  btn.disabled = true; btn.textContent = 'Planning…';
+  document.getElementById('aiError').textContent = '';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: `You are a day planning assistant. Return ONLY a JSON array (no markdown, no explanation) of tasks:
+[{"title":"string","startHour":number(0-23),"duration":number(0.5|1|1.5|2|2.5|3|4),"color":number(0-4),"note":"string"}]
+color: 0=sky(work/focus), 1=mint(health/exercise), 2=peach(errands), 3=lilac(creative), 4=rose(social/fun)
+Keep titles under 30 chars. Assign realistic time slots.`,
+        messages: [{ role: 'user', content: input }],
+      }),
+    });
+    const data = await res.json();
+    const text = (data.content || []).map(b => b.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    tasks = parsed.map((t, i) => ({ ...t, id: Date.now() + i }));
+    save(); render(); closeAI();
+  } catch (e) {
+    document.getElementById('aiError').textContent = "Couldn't generate plan. Try describing your day differently.";
+  }
+  btn.disabled = false; btn.textContent = 'Generate Plan';
+}
+
+render();
+</script>
+</body>
+</html>
